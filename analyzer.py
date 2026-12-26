@@ -31,9 +31,20 @@ telemetry = []
 
 try:
      with open(fileName, "r") as file:
-          # Store the entire file contents
+          # Creates a csv reader
           reader = csv.DictReader(file) 
           # Using DictReader instead of reader as the first row in the .csv will be dict keys
+
+          requiredColumns = ["timestamp", "voltage", "current", "temperature"]
+          columnNames = reader.fieldnames # all column names of reader
+
+          if columnNames is None:
+               sys.exit("Error: Empty CSV file")
+
+          for header in requiredColumns:
+               if header not in columnNames:
+                    sys.exit(f"Missing required column: {header}")
+
           for row in reader:
                try:
                     timestamp = int(row["timestamp"])
@@ -46,14 +57,32 @@ try:
 
                     telemetry.append(measurement)
 
-               except ValueError:
+               except (ValueError, TypeError):
                     print("Warning: Invalid Measurement")
                     continue
+
+          if len(telemetry) == 0:
+               sys.exit("Error: No valid measurements found")
                     
 
 except FileNotFoundError:
      sys.exit("Error: File not found")
 
-for measurement in telemetry:
-     print(f"{measurement}\n")
+#for measurement in telemetry:
+    # print(f"{measurement}\n")
 
+def calculateAverage(telemetry):
+
+     voltageTotal = 0
+
+     for i in telemetry:
+          voltage = i["voltage"]
+          # print(i) (prints telemetry list)
+          # print(f"1. {voltage}") prints voltage for every row just for me to ref
+          voltageTotal += voltage
+
+     averageVoltage = voltageTotal / len(telemetry)
+     return averageVoltage
+
+avgResult = calculateAverage(telemetry)
+print(f"Average voltage: {avgResult:.2f}V")
