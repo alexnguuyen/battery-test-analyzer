@@ -10,6 +10,8 @@ Notes before I start:
 # Import sys
 import sys
 
+import csv
+
 # Check whether the user provided exactly one additional argument
 if not len(sys.argv) == 2:
      # Exit with "Invalid usage"
@@ -23,5 +25,35 @@ if not fileName.endswith(".csv"):
      # Exit with "Invalid usage"
     sys.exit("Invalid usage")
 
-# Print the accepted filename temporarily for testing
-print(fileName)
+# Open the provided CSV file using automatic file management
+
+telemetry = []
+
+try:
+     with open(fileName, "r") as file:
+          # Store the entire file contents
+          reader = csv.DictReader(file) 
+          # Using DictReader instead of reader as the first row in the .csv will be dict keys
+          for row in reader:
+               try:
+                    timestamp = int(row["timestamp"])
+                    voltage = float(row["voltage"])
+                    current = float(row["current"])
+                    temperature = float(row["temperature"])
+
+                    measurement = {}
+                    measurement.update({"timestamp": timestamp, "voltage": voltage, "current": current, "temperature": temperature})
+
+                    telemetry.append(measurement)
+
+               except ValueError:
+                    print("Warning: Invalid Measurement")
+                    continue
+                    
+
+except FileNotFoundError:
+     sys.exit("Error: File not found")
+
+for measurement in telemetry:
+     print(f"{measurement}\n")
+
