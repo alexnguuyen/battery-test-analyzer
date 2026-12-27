@@ -397,3 +397,192 @@ totalEnergy = calculateEnergy(telemetry)
 
 # Print the energy delivered to four decimal places with Wh units
 print(f"Total energy: {totalEnergy:.4f} Wh")
+
+# Define a function called detectVoltageAnomalies that accepts telemetry
+def detectVoltageAnomalies(telemetry):
+     # Define minimum and maximum voltage thresholds
+     minVoltThreshold = 3.00
+     maxVoltageThreshold = 4.20
+
+
+     # Create an empty list to store voltage anomalies
+     voltageAnomalies = []
+
+     # Loop through every measurement in telemetry
+     for i in telemetry:
+          # Extract the timestamp and voltage
+          timestamp = i["timestamp"]
+          voltage = i["voltage"]
+
+          # If the voltage is below the minimum threshold
+          if voltage < minVoltThreshold or  voltage > maxVoltageThreshold:
+               # Create a dictionary containing the timestamp and voltage
+               anomaliesDict = {
+                    "timestamp": timestamp,
+                    "voltage": voltage
+               }  
+
+               # Add the dictionary to the anomalies list
+               voltageAnomalies.append(anomaliesDict)
+
+     # Return the anomalies list
+     return voltageAnomalies
+
+# Call the function and store the returned list
+voltageAnomalies = detectVoltageAnomalies(telemetry)
+
+# Print the total number of voltage anomalies detected
+print(f"Total Voltage Anomalies Detected: {len(voltageAnomalies)}")
+
+# Define a function called detectTemperatureAnomalies that accepts telemetry
+def detectTemperatureAnomalies(telemetry):
+
+     # Define minimum and maximum temperature thresholds
+     minTemperatureThreshold = 0
+     maxTemperatureThreshold = 45
+
+     # Create an empty list to store temperature anomalies
+     temperatureAnomalies = []
+
+     # Loop through every measurement in telemetry
+     for i in telemetry:
+
+          # Extract the timestamp and temperature
+          timestamp = i["timestamp"]
+          temperature = i["temperature"]
+
+
+          # If the temperature is outside the allowed thresholds
+          if temperature < minTemperatureThreshold or temperature > maxTemperatureThreshold:
+
+               # Create a dictionary containing the timestamp and temperature
+               tempAnomaliesDict = {
+                    "timestamp": timestamp,
+                    "temperature": temperature
+               }
+
+               # Add the dictionary to the anomalies list
+               temperatureAnomalies.append(tempAnomaliesDict)
+
+     # Return the anomalies list
+     return temperatureAnomalies
+
+# Call the function and store the returned list
+temperatureAnomalies = detectTemperatureAnomalies(telemetry)
+
+# Print the total number of temperature anomalies detected
+print(f"Total number of temperature anomalies detected: {len(temperatureAnomalies)}")
+
+# Define a function called detectTimestampAnomalies that accepts telemetry
+def detectTimestampAnomalies(telemetry):
+
+    # Create an empty list to store timestamp anomalies
+    timestampAnomalies = []
+
+    # Loop through measurement indexes starting at index 1
+    for i in range(1, len(telemetry)):
+
+        # Extract the previous timestamp
+        prevTimestamp = telemetry[i - 1]["timestamp"]
+
+        # Extract the current timestamp
+        currentTimestamp = telemetry[i]["timestamp"]
+
+        # If the current timestamp is less than or equal to the previous timestamp
+        if currentTimestamp <= prevTimestamp:
+
+            # Create a dictionary containing both timestamps
+            timestampDict = {
+                 "prevTimestamp": prevTimestamp,
+                 "currentTimestamp": currentTimestamp
+            }
+
+            # Add the dictionary to the anomalies list
+            timestampAnomalies.append(timestampDict)
+
+    # Return the anomalies list
+    return timestampAnomalies
+
+# Call the function and store the returned list
+timestampAnomalies = detectTimestampAnomalies(telemetry)
+
+# Print the total number of timestamp anomalies detected
+print(f"Total number of timestamp anomalies detected: {len(timestampAnomalies)}")
+
+# Define a function called detectVoltageTrendAnomalies that accepts telemetry
+def detectVoltageTrendAnomalies(telemetry):
+
+     # Define an allowable voltage increase of 0.10 V
+     allowableVoltageIncrease = 0.10
+
+     # Create an empty list to store trend anomalies
+     trendAnomalies = []
+
+     # Loop through measurement indexes starting at index 1
+     for i in range(1, len(telemetry)):
+
+          # Extract the previous voltage
+          prevVoltage = telemetry[i - 1]["voltage"]
+
+          # Extract the current voltage
+          currentVoltage = telemetry[i]["voltage"]
+
+          # Extract the current timestamp
+          currentTimestamp = telemetry[i]["timestamp"]
+
+          # Calculate the voltage increase
+          voltageIncrease = currentVoltage - prevVoltage
+
+          # If the voltage increase exceeds the allowable threshold
+          if voltageIncrease > allowableVoltageIncrease:
+
+               # Create a dictionary containing the timestamp,
+               # previous voltage, current voltage, and voltage increase
+               voltageIncreaseDict = {
+                    "timestamp": currentTimestamp,
+                    "prevVoltage": prevVoltage,
+                    "currentVoltage": currentVoltage,
+                    "voltageIncrease": voltageIncrease
+               }
+
+               # Append the dictionary to the anomalies list
+               trendAnomalies.append(voltageIncreaseDict)
+
+     # Return the anomalies list
+     return trendAnomalies
+
+# Call the function
+trendAnomalies = detectVoltageTrendAnomalies(telemetry)
+
+# Print the total number of voltage trend anomalies detected
+print(f"Total number of voltage trend anomalies detected: {len(trendAnomalies)}")
+
+# Define a function called determineTestStatus that accepts
+# voltageAnomalies, temperatureAnomalies, timestampAnomalies, and trendAnomalies
+def determineTestStatus(voltageAnomalies, temperatureAnomalies, timestampAnomalies, trendAnomalies):
+
+    # If any voltage, temperature, or timestamp anomalies exist
+    if voltageAnomalies or temperatureAnomalies or timestampAnomalies:
+
+        # Return "FAIL"
+        return "FAIL"
+
+    # Otherwise, if any voltage trend anomalies exist
+    elif trendAnomalies:
+
+        # Return "WARNING"
+        return "WARNING"
+
+    # Otherwise
+    else:
+
+        # Return "PASS"
+        return "PASS"
+
+# Call the function with all four anomaly lists
+testStatus = determineTestStatus(voltageAnomalies, temperatureAnomalies, timestampAnomalies, trendAnomalies)
+
+# Store the returned test status
+
+# Print the overall battery test status
+print(f"Overall battery test status: {testStatus}")
