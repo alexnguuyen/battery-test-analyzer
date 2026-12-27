@@ -29,6 +29,9 @@ def main():
      telemetry, invalidRows = loadTelemetry(fileName)
      print(f"Total discarded measurements: {invalidRows} ")
 
+     results = analyzeTelemetry(telemetry, invalidRows)
+     print(results)
+
      # Call the function and store the returned list
      timestampAnomalies = detectTimestampAnomalies(telemetry)
 
@@ -144,6 +147,50 @@ def main():
 
 #for measurement in telemetry:
     # print(f"{measurement}\n")
+
+def analyzeTelemetry(telemetry, invalidRows):
+     avgVoltage, minVoltage, maxVoltage = calculateStats(telemetry, "voltage")
+
+     voltageDrop = calculateVoltageDrop(telemetry)
+     avgTemp, minTemp, maxTemp = calculateStats(telemetry, "temperature")
+     avgCurrent, minCurrent, maxCurrent = calculateStats(telemetry, "current")
+     avgPower, minPower, maxPower = calculatePowerStats(telemetry)
+     timeSeconds, timeHours = calculateTestDuration(telemetry)
+     totalCapacitymAh = calculateCapacity(telemetry)
+     totalEnergy= calculateEnergy(telemetry)
+
+     results = {
+          "voltage": {
+               "average": avgVoltage,
+               "minimum": minVoltage,
+               "maximum": maxVoltage,
+               "drop": voltageDrop
+          },
+          "temperature": {
+               "average": avgTemp,
+               "minimum": minTemp,
+               "maximum": maxTemp
+          },
+          "current": {
+               "average": avgCurrent,
+               "minimum": minCurrent,
+               "maximum": maxCurrent
+          },
+          "power": {
+               "average": avgPower,
+               "minimum": minPower,
+               "maximum": maxPower
+          },
+          "performance": {
+               "durationSeconds": timeSeconds,
+               "durationHours": timeHours,
+               "capacitymAh": totalCapacitymAh,
+               "energyWh": totalEnergy
+          },
+     }
+
+     return results
+     
 
 
 # Define a function called calculateVoltageDrop that accepts telemetry
