@@ -7,119 +7,144 @@ Notes before I start:
 
 """
 
-# Import sys
+# Import sys, csv, math
 import sys
-
 import csv
+import math
 
-# Check whether the user provided exactly one additional argument
-if not len(sys.argv) == 2:
-     # Exit with "Invalid usage"
-        sys.exit("Invalid usage")
+def main():
+     # Check whether the user provided exactly one additional argument
+     if not len(sys.argv) == 2:
+          # Exit with "Invalid usage"
+          sys.exit("Invalid usage")
 
-# Store the provided filename in a variable called fileName
-fileName = sys.argv[1]
+     # Store the provided filename in a variable called fileName
+     fileName = sys.argv[1]
 
-# Check whether fileName ends with ".csv"
-if not fileName.endswith(".csv"):
-     # Exit with "Invalid usage"
-    sys.exit("Invalid usage")
+     # Check whether fileName ends with ".csv"
+     if not fileName.endswith(".csv"):
+          # Exit with "Invalid usage"
+          sys.exit("Invalid usage")
 
-# Open the provided CSV file using automatic file management
+     telemetry, invalidRows = loadTelemetry(fileName)
+     print(f"Total discarded measurements: {invalidRows} ")
 
-telemetry = []
+     # Call the function and store the returned list
+     timestampAnomalies = detectTimestampAnomalies(telemetry)
 
-try:
-     with open(fileName, "r") as file:
-          # Creates a csv reader
-          reader = csv.DictReader(file) 
-          # Using DictReader instead of reader as the first row in the .csv will be dict keys
+     if timestampAnomalies:
+          sys.exit("Error: Timestamps are invalid")
 
-          requiredColumns = ["timestamp", "voltage", "current", "temperature"]
-          columnNames = reader.fieldnames # all column names of reader
+     # Print the total number of timestamp anomalies detected
+     print(f"Total number of timestamp anomalies detected: {len(timestampAnomalies)}")
 
-          if columnNames is None:
-               sys.exit("Error: Empty CSV file")
+     avgResult, minVoltage, maxVoltage = calculateStats(telemetry, "voltage")
+     print(f"Average voltage: {avgResult:.2f}V")
 
-          for header in requiredColumns:
-               if header not in columnNames:
-                    sys.exit(f"Missing required column: {header}")
+     # Print the minimum voltage to two decimal places
+     print(f"Minimum voltage: {minVoltage:.2f}V")
 
-          for row in reader:
-               try:
-                    timestamp = int(row["timestamp"])
-                    voltage = float(row["voltage"])
-                    current = float(row["current"])
-                    temperature = float(row["temperature"])
+     # Print the maximum voltage to two decimal places
+     print(f"Maximum voltage: {maxVoltage:.2f}V")
 
-                    measurement = {}
-                    measurement.update({"timestamp": timestamp, "voltage": voltage, "current": current, "temperature": temperature})
 
-                    telemetry.append(measurement)
+     # Call the function
+     voltageDrop = calculateVoltageDrop(telemetry)
 
-               except (ValueError, TypeError):
-                    print("Warning: Invalid Measurement")
-                    continue
+     # Print the voltage drop to two decimal places with units
+     print(f"Voltage drop: {voltageDrop:.2f}V")
 
-          if len(telemetry) == 0:
-               sys.exit("Error: No valid measurements found")
-                    
+     # Call the function and unpack the three returned values
+     avgTemp, minTemp, maxTemp = calculateStats(telemetry, "temperature")
 
-except FileNotFoundError:
-     sys.exit("Error: File not found")
+     # Print the average temperature to two decimal places with units
+     print(f"Average temperature: {avgTemp:.2f} C")
+
+     # Print the minimum temperature to two decimal places with units
+     print(f"Minimum temperature: {minTemp:.2f} C")
+
+     # Print the maximum temperature to two decimal places with units
+     print(f"Maxiumum temperature: {maxTemp:.2f} C")
+
+     # Call the function and unpack the three returned values
+     avgCurrent, minCurrent, maxCurrent = calculateStats(telemetry, "current")
+
+     # Print the average current to two decimal places with units
+     print(f"Average current: {avgCurrent:.2f} A")
+
+     # Print the minimum current to two decimal places with units
+     print(f"Miniumum current: {minCurrent:.2f} A")
+
+     # Print the maximum current to two decimal places with units
+     print(f"Maximum current: {maxCurrent:.2f} A")
+
+     # Call the function and unpack the returned values
+     avgPower, minPower, maxPower = calculatePowerStats(telemetry)
+
+     # Print the average power to two decimal places in watts
+     print(f"Average power: {avgPower:.2f} W")
+
+     # Print the minimum power to two decimal places in watts
+     print(f"Minimum power: {minPower:.2f} W")
+
+     # Print the maximum power to two decimal places in watts
+     print(f"Maximum power: {maxPower:.2f} W")
+
+     # Call the function and unpack both returned values
+     timeSeconds, timeHours = calculateTestDuration(telemetry)
+
+     # Print the test duration in seconds
+     print(f"Test Duration (Seconds): {timeSeconds}")
+
+     # Print the test duration in hours to four decimal places
+     print(f"Test Duration (Hours): {timeHours:.4f}")
+
+     # Call the function
+     totalCapacitymAh = calculateCapacity(telemetry)
+
+     # Print the discharge capacity to two decimal places with units
+     print(f"Discharge capacity: {totalCapacitymAh:.2f} mAh")
+
+
+     # Call the function
+     totalEnergy = calculateEnergy(telemetry)
+
+     # Print the energy delivered to four decimal places with Wh units
+     print(f"Total energy: {totalEnergy:.4f} Wh")
+
+     # Call the function and store the returned list
+     voltageAnomalies = detectVoltageAnomalies(telemetry)
+
+     # Print the total number of voltage anomalies detected
+     print(f"Total Voltage Anomalies Detected: {len(voltageAnomalies)}")
+          
+     # Call the function and store the returned list
+     temperatureAnomalies = detectTemperatureAnomalies(telemetry)
+
+     # Print the total number of temperature anomalies detected
+     print(f"Total number of temperature anomalies detected: {len(temperatureAnomalies)}")
+
+     # Call the function
+     trendAnomalies = detectVoltageTrendAnomalies(telemetry)
+
+     # Print the total number of voltage trend anomalies detected
+     print(f"Total number of voltage trend anomalies detected: {len(trendAnomalies)}")
+
+     # Call the function with all four anomaly lists
+     testStatus = determineTestStatus(voltageAnomalies, temperatureAnomalies, timestampAnomalies, trendAnomalies, invalidRows)
+
+     # Store the returned test status
+
+     # Print the overall battery test status
+     print(f"Overall battery test status: {testStatus}")
+
+     if invalidRows > 0:
+          print("Warning: Capacity and energy are estimates due to missing measurements.")
+
 
 #for measurement in telemetry:
     # print(f"{measurement}\n")
 
-def calculateAverage(telemetry):
-
-     voltageTotal = 0
-
-     for i in telemetry:
-          voltage = i["voltage"]
-          # print(i) (prints telemetry list)
-          # print(f"1. {voltage}") prints voltage for every row just for me to ref
-          voltageTotal += voltage
-
-     averageVoltage = voltageTotal / len(telemetry)
-     return averageVoltage
-
-avgResult = calculateAverage(telemetry)
-print(f"Average voltage: {avgResult:.2f}V")
-
-# Define a function called calculateMinMax
-def calculateMinMax(telemetry):
-
-    # Create an empty list to store voltage readings
-    voltageReadings = []
-
-    # Loop through every measurement in telemetry
-    for i in telemetry:
-
-        # Extract the voltage from the measurement
-        voltage = i["voltage"]
-
-        # Add the voltage to the list
-        voltageReadings.append(voltage)
-
-    # Find the minimum voltage in the list
-    minVoltage = min(voltageReadings)
-
-    # Find the maximum voltage in the list
-    maxVoltage = max(voltageReadings)
-
-    # Return both values
-    return minVoltage, maxVoltage
-
-# Call the function and store both returned values
-
-minVoltage, maxVoltage = calculateMinMax(telemetry)
-
-# Print the minimum voltage to two decimal places
-print(f"Minimum voltage: {minVoltage:.2f}V")
-
-# Print the maximum voltage to two decimal places
-print(f"Minimum voltage: {maxVoltage:.2f}V")
 
 # Define a function called calculateVoltageDrop that accepts telemetry
 def calculateVoltageDrop(telemetry):
@@ -135,90 +160,6 @@ def calculateVoltageDrop(telemetry):
 
     # Return the voltage drop
      return voltageDrop
-
-# Call the function
-voltageDrop = calculateVoltageDrop(telemetry)
-
-# Print the voltage drop to two decimal places with units
-print(f"Voltage drop: {voltageDrop:.2f}V")
-
-# Define a function called calculateTemperatureStats that accepts telemetry
-def calculateTemperatureStats(telemetry):
-
-    # Create an empty list to store temperature readings
-    temperatureReadings = []
-    # Loop through every measurement in telemetry
-    for measurement in telemetry:
-
-        # Extract the temperature from the measurement
-        temperature = measurement["temperature"]
-
-        # Add the temperature to the list
-        temperatureReadings.append(temperature)
-    
-    totalTemp = sum(temperatureReadings)
-    # Calculate the average temperature
-    avgTemp = totalTemp / len(temperatureReadings)
-
-    # Find the minimum temperature
-    minTemp = min(temperatureReadings)
-
-    # Find the maximum temperature
-    maxTemp = max(temperatureReadings)
-
-    # Return all three values
-    return avgTemp, minTemp, maxTemp
-
-# Call the function and unpack the three returned values
-avgTemp, minTemp, maxTemp = calculateTemperatureStats(telemetry)
-
-# Print the average temperature to two decimal places with units
-print(f"Average temperature: {avgTemp:.2f} C")
-
-# Print the minimum temperature to two decimal places with units
-print(f"Minimum temperature: {minTemp:.2f} C")
-
-# Print the maximum temperature to two decimal places with units
-print(f"Maxiumum temperature: {maxTemp:.2f} C")
-
-# Define a function called calculateCurrentStats that accepts telemetry
-def calculateCurrentStats(telementry):
-
-    # Create an empty list to store current readings
-    currentReadings = []
-    # Loop through every measurement in telemetry
-    for measurement in telemetry:
-
-        # Extract the current from the measurement
-        current = measurement["current"]
-
-        # Add the current to the list
-        currentReadings.append(current)
-
-    totalCurrent = sum(currentReadings) 
-    # Calculate the average current
-    avgCurrent = totalCurrent / len(currentReadings)
-
-    # Find the minimum current
-    minCurrent = min(currentReadings)
-
-    # Find the maximum current
-    maxCurrent = max(currentReadings)
-
-    # Return all three values
-    return avgCurrent, minCurrent, maxCurrent
-
-# Call the function and unpack the three returned values
-avgCurrent, minCurrent, maxCurrent = calculateCurrentStats(telemetry)
-
-# Print the average current to two decimal places with units
-print(f"Average current: {avgCurrent:.2f} A")
-
-# Print the minimum current to two decimal places with units
-print(f"Miniumum current: {minCurrent:.2f} A")
-
-# Print the maximum current to two decimal places with units
-print(f"Maximum current: {maxCurrent:.2f} A")
 
 # P = V x I
 # Power in watts (W)
@@ -258,17 +199,6 @@ def calculatePowerStats(telemetry):
      # Return all three values
      return avgPower, minPower, maxPower
 
-# Call the function and unpack the returned values
-avgPower, minPower, maxPower = calculatePowerStats(telemetry)
-
-# Print the average power to two decimal places in watts
-print(f"Average power: {avgPower:.2f} W")
-
-# Print the minimum power to two decimal places in watts
-print(f"Minimum power: {minPower:.2f} W")
-
-# Print the maximum power to two decimal places in watts
-print(f"Maximum power: {maxPower:.2f} W")
 
 """ Telemetry print example (lines of dicts):
 [
@@ -298,14 +228,7 @@ def calculateTestDuration(telemetry):
      # Return both durations
      return timeSeconds, timeHours
 
-# Call the function and unpack both returned values
-timeSeconds, timeHours = calculateTestDuration(telemetry)
 
-# Print the test duration in seconds
-print(f"Test Duration (Seconds): {timeSeconds}")
-
-# Print the test duration in hours to four decimal places
-print(f"Test Duration (Hours): {timeHours:.4f}")
 
 # Define a function called calculateCapacity that accepts telemetry
 def calculateCapacity(telemetry):
@@ -342,12 +265,6 @@ def calculateCapacity(telemetry):
 
     # Return the capacity in mAh
     return totalCapacitymAh
-
-# Call the function
-totalCapacitymAh = calculateCapacity(telemetry)
-
-# Print the discharge capacity to two decimal places with units
-print(f"Discharge capacity: {totalCapacitymAh:.2f} mAh")
 
 # Define a function called calculateEnergy that accepts telemetry
 def calculateEnergy(telemetry):
@@ -392,11 +309,6 @@ def calculateEnergy(telemetry):
      # Return the total energy in Wh
      return totalEnergy
 
-# Call the function
-totalEnergy = calculateEnergy(telemetry)
-
-# Print the energy delivered to four decimal places with Wh units
-print(f"Total energy: {totalEnergy:.4f} Wh")
 
 # Define a function called detectVoltageAnomalies that accepts telemetry
 def detectVoltageAnomalies(telemetry):
@@ -428,11 +340,6 @@ def detectVoltageAnomalies(telemetry):
      # Return the anomalies list
      return voltageAnomalies
 
-# Call the function and store the returned list
-voltageAnomalies = detectVoltageAnomalies(telemetry)
-
-# Print the total number of voltage anomalies detected
-print(f"Total Voltage Anomalies Detected: {len(voltageAnomalies)}")
 
 # Define a function called detectTemperatureAnomalies that accepts telemetry
 def detectTemperatureAnomalies(telemetry):
@@ -467,12 +374,6 @@ def detectTemperatureAnomalies(telemetry):
      # Return the anomalies list
      return temperatureAnomalies
 
-# Call the function and store the returned list
-temperatureAnomalies = detectTemperatureAnomalies(telemetry)
-
-# Print the total number of temperature anomalies detected
-print(f"Total number of temperature anomalies detected: {len(temperatureAnomalies)}")
-
 # Define a function called detectTimestampAnomalies that accepts telemetry
 def detectTimestampAnomalies(telemetry):
 
@@ -503,11 +404,7 @@ def detectTimestampAnomalies(telemetry):
     # Return the anomalies list
     return timestampAnomalies
 
-# Call the function and store the returned list
-timestampAnomalies = detectTimestampAnomalies(telemetry)
 
-# Print the total number of timestamp anomalies detected
-print(f"Total number of timestamp anomalies detected: {len(timestampAnomalies)}")
 
 # Define a function called detectVoltageTrendAnomalies that accepts telemetry
 def detectVoltageTrendAnomalies(telemetry):
@@ -534,7 +431,8 @@ def detectVoltageTrendAnomalies(telemetry):
           voltageIncrease = currentVoltage - prevVoltage
 
           # If the voltage increase exceeds the allowable threshold
-          if voltageIncrease > allowableVoltageIncrease:
+          # math.isclose(firstNum, secondNum) returns true/false bascially
+          if voltageIncrease > allowableVoltageIncrease and math.isclose(voltageIncrease, allowableVoltageIncrease) == False:
 
                # Create a dictionary containing the timestamp,
                # previous voltage, current voltage, and voltage increase
@@ -551,15 +449,9 @@ def detectVoltageTrendAnomalies(telemetry):
      # Return the anomalies list
      return trendAnomalies
 
-# Call the function
-trendAnomalies = detectVoltageTrendAnomalies(telemetry)
-
-# Print the total number of voltage trend anomalies detected
-print(f"Total number of voltage trend anomalies detected: {len(trendAnomalies)}")
-
 # Define a function called determineTestStatus that accepts
 # voltageAnomalies, temperatureAnomalies, timestampAnomalies, and trendAnomalies
-def determineTestStatus(voltageAnomalies, temperatureAnomalies, timestampAnomalies, trendAnomalies):
+def determineTestStatus(voltageAnomalies, temperatureAnomalies, timestampAnomalies, trendAnomalies, invalidRows = 0):
 
     # If any voltage, temperature, or timestamp anomalies exist
     if voltageAnomalies or temperatureAnomalies or timestampAnomalies:
@@ -568,7 +460,7 @@ def determineTestStatus(voltageAnomalies, temperatureAnomalies, timestampAnomali
         return "FAIL"
 
     # Otherwise, if any voltage trend anomalies exist
-    elif trendAnomalies:
+    elif trendAnomalies or invalidRows > 0:
 
         # Return "WARNING"
         return "WARNING"
@@ -579,10 +471,86 @@ def determineTestStatus(voltageAnomalies, temperatureAnomalies, timestampAnomali
         # Return "PASS"
         return "PASS"
 
-# Call the function with all four anomaly lists
-testStatus = determineTestStatus(voltageAnomalies, temperatureAnomalies, timestampAnomalies, trendAnomalies)
+# Define a function called loadTelemetry that accepts fileName
+def loadTelemetry(fileName):
+     # Open the provided CSV file using automatic file management
 
-# Store the returned test status
+     telemetry = []
+     invalidRows = 0
 
-# Print the overall battery test status
-print(f"Overall battery test status: {testStatus}")
+     try:
+          with open(fileName, "r") as file:
+               # Creates a csv reader
+               reader = csv.DictReader(file) 
+               # Using DictReader instead of reader as the first row in the .csv will be dict keys
+
+               requiredColumns = ["timestamp", "voltage", "current", "temperature"]
+               columnNames = reader.fieldnames # all column names of reader
+
+               if columnNames is None:
+                    sys.exit("Error: Empty CSV file")
+
+               for header in requiredColumns:
+                    if header not in columnNames:
+                         sys.exit(f"Missing required column: {header}")
+
+               for row in reader:
+                    try:
+                         timestamp = int(row["timestamp"])
+                         voltage = float(row["voltage"])
+                         current = float(row["current"])
+                         temperature = float(row["temperature"])
+
+                         # checks for non finite values: "nan" not a number and "inf" infinity
+                         if math.isfinite(voltage) == False or math.isfinite(current) == False or math.isfinite(temperature) == False:
+                              raise ValueError 
+
+                         measurement = {}
+                         measurement.update({"timestamp": timestamp, "voltage": voltage, "current": current, "temperature": temperature})
+
+                         telemetry.append(measurement)
+
+                    except (ValueError, TypeError):
+                         invalidRows += 1
+                         print("Warning: Invalid Measurement")
+                         continue
+
+               if len(telemetry) < 2:
+                    sys.exit("Error: At least two valid measurements are required")
+                         
+
+     except FileNotFoundError:
+          sys.exit("Error: File not found")
+
+     return telemetry, invalidRows
+
+
+# Define calculateStats that accepts telemetry and key
+def calculateStats(telemetry, key):
+
+    # Create an empty list for readings
+    readings = []
+
+    # Loop through every measurement
+    for i in telemetry:
+
+        # Retrieve the value using the provided key
+        value = i[key]
+
+        # Append the value to the readings list
+        readings.append(value)
+
+    # Calculate the average
+    avgStat = sum(readings) / len(readings)
+
+    # Calculate the minimum
+    minStat = min(readings)
+
+    # Calculate the maximum
+    maxStat = max(readings)
+
+    # Return all three values
+    return avgStat, minStat, maxStat
+
+if __name__ == "__main__":
+    main()

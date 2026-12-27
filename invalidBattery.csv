@@ -1,0 +1,6 @@
+timestamp,voltage,current,temperature
+0,4.20,0.50,25.0
+10,nan,0.52,25.2
+20,4.08,inf,25.5
+30,3.95,0.51,nan
+40,3.82,0.50,26.4
