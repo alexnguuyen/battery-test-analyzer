@@ -9,6 +9,7 @@ telemetry = [
 
 # Import calculateStats from analyzer
 import pytest
+import json
 from analyzer import calculateStats
 from analyzer import calculateVoltageDrop
 from analyzer import calculateTestDuration
@@ -20,6 +21,8 @@ from analyzer import detectTemperatureAnomalies
 from analyzer import detectTimestampAnomalies
 from analyzer import detectVoltageTrendAnomalies
 from analyzer import determineTestStatus
+from analyzer import analyzeTelemetry
+from analyzer import exportReport
 
 # Define a test function called test_calculateStats
 def test_calculateStats():
@@ -277,3 +280,94 @@ def test_voltageTrendBoundary():
     assert trendAnomalies[0]["timestamp"] == 30
 
     assert trendAnomalies[0]["voltageIncrease"] == pytest.approx(0.11)
+
+
+def test_analyzeTelmetry():
+    
+    telemetry = [
+    {"timestamp": 0, "voltage": 4.0, "current": 0.5, "temperature": 25.0},
+    {"timestamp": 3600, "voltage": 3.8, "current": 0.5, "temperature": 27.0}
+    ]
+
+    results = analyzeTelemetry(telemetry, 0)
+
+    
+    # Assert the average voltage
+    assert results["voltage"]["average"] == pytest.approx(3.9)
+
+    # Assert the average temperature
+    assert results["temperature"]["average"] == pytest.approx(26.0)
+
+    # Assert the discharge capacity
+    assert results["performance"]["capacitymAh"] == 500
+
+    # Assert the energy delivered
+    assert results["performance"]["energyWh"] == pytest.approx(1.95)
+
+    assert results["dataQuality"]["validMeasurements"] == 2
+
+    assert results["dataQuality"]["discardedMeasurements"] == 0
+
+    assert results["status"] == "PASS"
+
+    """
+         results = {
+          "voltage": {
+               "average": avgVoltage,
+               "minimum": minVoltage,
+               "maximum": maxVoltage,
+               "drop": voltageDrop
+          },
+          "temperature": {
+               "average": avgTemp,
+               "minimum": minTemp,
+               "maximum": maxTemp
+          },
+          "current": {
+               "average": avgCurrent,
+               "minimum": minCurrent,
+               "maximum": maxCurrent
+          },
+          "power": {
+               "average": avgPower,
+               "minimum": minPower,
+               "maximum": maxPower
+          },
+          "performance": {
+               "durationSeconds": timeSeconds,
+               "durationHours": timeHours,
+               "capacitymAh": totalCapacitymAh,
+               "energyWh": totalEnergy
+          },
+          "anomalies": {
+               "voltage": voltageAnomalies,
+               "temperature": temperatureAnomalies,
+               "timestamp": timestampAnomalies,
+               "voltageTrend": trendAnomalies
+          },
+          "dataQuality": {
+               "validMeasurements": len(telemetry),
+               "discardedMeasurements": invalidRows
+          },
+          "status": testStatus
+     }
+    """
+
+
+def test_exportReport(tmp_path):
+
+    sampleResults = {
+        "status": "PASS",
+        "capacitymAh": 500
+    }
+
+    outputFile = tmp_path / "report.json"
+
+    exportReport(sampleResults, outputFile)
+
+    assert outputFile.exists()
+
+    with open(outputFile, "r") as file:
+        jsonData = json.load(file)
+
+    assert jsonData ==  sampleResults

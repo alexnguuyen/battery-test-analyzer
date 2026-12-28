@@ -11,6 +11,9 @@ Notes before I start:
 import sys
 import csv
 import math
+import json
+import matplotlib.pyplot as plt
+from pathlib import Path
 
 def main():
      # Check whether the user provided exactly one additional argument
@@ -29,117 +32,16 @@ def main():
      telemetry, invalidRows = loadTelemetry(fileName)
      print(f"Total discarded measurements: {invalidRows} ")
 
-     results = analyzeTelemetry(telemetry, invalidRows)
+     try:
+          results = analyzeTelemetry(telemetry, invalidRows)
+
+     except ValueError as error:
+          sys.exit(error)
+
      print(results)
 
-     # Call the function and store the returned list
-     timestampAnomalies = detectTimestampAnomalies(telemetry)
-
-     if timestampAnomalies:
-          sys.exit("Error: Timestamps are invalid")
-
-     # Print the total number of timestamp anomalies detected
-     print(f"Total number of timestamp anomalies detected: {len(timestampAnomalies)}")
-
-     avgResult, minVoltage, maxVoltage = calculateStats(telemetry, "voltage")
-     print(f"Average voltage: {avgResult:.2f}V")
-
-     # Print the minimum voltage to two decimal places
-     print(f"Minimum voltage: {minVoltage:.2f}V")
-
-     # Print the maximum voltage to two decimal places
-     print(f"Maximum voltage: {maxVoltage:.2f}V")
-
-
-     # Call the function
-     voltageDrop = calculateVoltageDrop(telemetry)
-
-     # Print the voltage drop to two decimal places with units
-     print(f"Voltage drop: {voltageDrop:.2f}V")
-
-     # Call the function and unpack the three returned values
-     avgTemp, minTemp, maxTemp = calculateStats(telemetry, "temperature")
-
-     # Print the average temperature to two decimal places with units
-     print(f"Average temperature: {avgTemp:.2f} C")
-
-     # Print the minimum temperature to two decimal places with units
-     print(f"Minimum temperature: {minTemp:.2f} C")
-
-     # Print the maximum temperature to two decimal places with units
-     print(f"Maxiumum temperature: {maxTemp:.2f} C")
-
-     # Call the function and unpack the three returned values
-     avgCurrent, minCurrent, maxCurrent = calculateStats(telemetry, "current")
-
-     # Print the average current to two decimal places with units
-     print(f"Average current: {avgCurrent:.2f} A")
-
-     # Print the minimum current to two decimal places with units
-     print(f"Miniumum current: {minCurrent:.2f} A")
-
-     # Print the maximum current to two decimal places with units
-     print(f"Maximum current: {maxCurrent:.2f} A")
-
-     # Call the function and unpack the returned values
-     avgPower, minPower, maxPower = calculatePowerStats(telemetry)
-
-     # Print the average power to two decimal places in watts
-     print(f"Average power: {avgPower:.2f} W")
-
-     # Print the minimum power to two decimal places in watts
-     print(f"Minimum power: {minPower:.2f} W")
-
-     # Print the maximum power to two decimal places in watts
-     print(f"Maximum power: {maxPower:.2f} W")
-
-     # Call the function and unpack both returned values
-     timeSeconds, timeHours = calculateTestDuration(telemetry)
-
-     # Print the test duration in seconds
-     print(f"Test Duration (Seconds): {timeSeconds}")
-
-     # Print the test duration in hours to four decimal places
-     print(f"Test Duration (Hours): {timeHours:.4f}")
-
-     # Call the function
-     totalCapacitymAh = calculateCapacity(telemetry)
-
-     # Print the discharge capacity to two decimal places with units
-     print(f"Discharge capacity: {totalCapacitymAh:.2f} mAh")
-
-
-     # Call the function
-     totalEnergy = calculateEnergy(telemetry)
-
-     # Print the energy delivered to four decimal places with Wh units
-     print(f"Total energy: {totalEnergy:.4f} Wh")
-
-     # Call the function and store the returned list
-     voltageAnomalies = detectVoltageAnomalies(telemetry)
-
-     # Print the total number of voltage anomalies detected
-     print(f"Total Voltage Anomalies Detected: {len(voltageAnomalies)}")
-          
-     # Call the function and store the returned list
-     temperatureAnomalies = detectTemperatureAnomalies(telemetry)
-
-     # Print the total number of temperature anomalies detected
-     print(f"Total number of temperature anomalies detected: {len(temperatureAnomalies)}")
-
-     # Call the function
-     trendAnomalies = detectVoltageTrendAnomalies(telemetry)
-
-     # Print the total number of voltage trend anomalies detected
-     print(f"Total number of voltage trend anomalies detected: {len(trendAnomalies)}")
-
-     # Call the function with all four anomaly lists
-     testStatus = determineTestStatus(voltageAnomalies, temperatureAnomalies, timestampAnomalies, trendAnomalies, invalidRows)
-
-     # Store the returned test status
-
-     # Print the overall battery test status
-     print(f"Overall battery test status: {testStatus}")
+     exportReport(results, "battery_report.json")
+     generatePlots(telemetry)
 
      if invalidRows > 0:
           print("Warning: Capacity and energy are estimates due to missing measurements.")
@@ -149,6 +51,14 @@ def main():
     # print(f"{measurement}\n")
 
 def analyzeTelemetry(telemetry, invalidRows):
+
+     # Detect timestamp anomalies
+     timestampAnomalies = detectTimestampAnomalies(telemetry)
+
+     if len(timestampAnomalies) > 0:
+          raise ValueError("Invalid timestamps detected")
+
+
      avgVoltage, minVoltage, maxVoltage = calculateStats(telemetry, "voltage")
 
      voltageDrop = calculateVoltageDrop(telemetry)
@@ -158,6 +68,14 @@ def analyzeTelemetry(telemetry, invalidRows):
      timeSeconds, timeHours = calculateTestDuration(telemetry)
      totalCapacitymAh = calculateCapacity(telemetry)
      totalEnergy= calculateEnergy(telemetry)
+
+     voltageAnomalies = detectVoltageAnomalies(telemetry)
+
+     temperatureAnomalies = detectTemperatureAnomalies(telemetry)
+
+     trendAnomalies = detectVoltageTrendAnomalies(telemetry)
+
+     testStatus = determineTestStatus(voltageAnomalies, temperatureAnomalies, timestampAnomalies, trendAnomalies, invalidRows)
 
      results = {
           "voltage": {
@@ -187,6 +105,17 @@ def analyzeTelemetry(telemetry, invalidRows):
                "capacitymAh": totalCapacitymAh,
                "energyWh": totalEnergy
           },
+          "anomalies": {
+               "voltage": voltageAnomalies,
+               "temperature": temperatureAnomalies,
+               "timestamp": timestampAnomalies,
+               "voltageTrend": trendAnomalies
+          },
+          "dataQuality": {
+               "validMeasurements": len(telemetry),
+               "discardedMeasurements": invalidRows
+          },
+          "status": testStatus
      }
 
      return results
@@ -598,6 +527,108 @@ def calculateStats(telemetry, key):
 
     # Return all three values
     return avgStat, minStat, maxStat
+
+
+def exportReport(results, outputFileName):
+     with open(outputFileName, "w") as file:
+          json.dump(results, file, indent = 4) # write python data to json file and format 4 space indenttion
+     print("File exported as JSON")
+
+
+
+""" Telemetry print example (lines of dicts):
+[
+    {"timestamp": 0, "voltage": 4.20, "current": 0.50, "temperature": 25.0},
+    {"timestamp": 1, "voltage": 4.15, "current": 0.52, "temperature": 25.5},
+    {"timestamp": 2, "voltage": 4.10, "current": 0.48, "temperature": 26.0}
+]
+"""
+# Define a function called generatePlots that accepts telemetry
+def generatePlots(telemetry):
+
+     # Initialize five empty lists for:
+     # Timestamps, voltage, current, temperature, and power
+     timestamps = []
+     voltages = []
+     currents = []
+     temperatures = []
+     powers = []
+
+     # Loop through each measurement in telemetry
+     for i in telemetry:
+
+          # Extract timestamp, voltage, current, and temperature
+          timestamp = i["timestamp"]
+          voltage = i["voltage"]
+          current = i["current"]
+          temperature = i["temperature"]
+
+          # Calculate instantaneous power using voltage and current
+          # p = v * i
+          instantaneousPower = voltage * current
+
+          # Append each value to its corresponding list
+          timestamps.append(timestamp)
+          voltages.append(voltage)
+          currents.append(current)
+          temperatures.append(temperature)
+          powers.append(instantaneousPower)
+
+
+
+     folder = Path("plots")
+     folder.mkdir(exist_ok=True)
+
+     # Battery Voltage Over Time
+     # plt.plot(xpoints, ypoints)
+     plt.plot(timestamps, voltages)
+
+     # plt.title("title")
+     plt.title("Battery Voltage Over Time")
+
+     # plt.xlabel("label")
+     plt.xlabel("Seconds")
+     plt.ylabel("Voltages (V)")
+
+     plt.grid(True)
+     plt.savefig(folder / "voltage.png")
+     plt.close() 
+     # we close each to release memory, useful when doing hundreds of battery tests
+
+     # Battery Current Over Time
+     plt.figure()
+     plt.plot(timestamps, currents)
+     plt.title("Battery Current Over Time")
+     plt.xlabel("Seconds")
+     plt.ylabel("Currents (A)")
+     plt.grid(True)
+     plt.savefig(folder / "current.png")
+     plt.close()
+ 
+     # Temperature Over Time
+     # plot
+     plt.figure()
+     plt.plot(timestamps, temperatures)
+     # title
+     plt.title("Temperature Over Time")
+     # labels
+     plt.xlabel("Seconds")
+     plt.ylabel("Temperatures (C)")
+     # grid
+     plt.grid(True)
+     plt.savefig(folder / "temperature.png")
+     plt.close()
+     
+     # Power Over Time
+     plt.figure()
+     plt.plot(timestamps, powers)
+     plt.title("Power Over Time")
+     plt.xlabel("Seconds")
+     plt.ylabel("Power (W)")
+     plt.grid(True)
+     plt.savefig(folder / "power.png")
+     plt.close()
+     
 
 if __name__ == "__main__":
     main()
